@@ -174,7 +174,12 @@ extension XMLStackParser {
     ) throws -> XMLCoderElement {
         let xmlParser = XMLParser(data: data)
         xmlParser.shouldProcessNamespaces = shouldProcessNamespaces
-        xmlParser.delegate = self
+        #if canImport(FoundationXML)
+            xmlParser.delegate = self
+        #else
+            // SAFETY: the parser does not keep its delegate alive; self outlives it, because the parser stays in this call.
+            unsafe xmlParser.delegate = self
+        #endif
 
         if xmlParser.parse(), let root {
             return root
