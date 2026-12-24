@@ -6,15 +6,16 @@
 //  Created by Shawn Moore on 11/14/17.
 //
 
-import Foundation
+public import Foundation
+
 #if canImport(FoundationXML)
-import FoundationXML
+    import FoundationXML
 #endif
 
 class XMLStackParser: NSObject {
     var root: XMLCoderElement?
     private var stack: [XMLCoderElement] = []
-    private let trimValueWhitespaces: Bool
+    let trimValueWhitespaces: Bool
     private let removeWhitespaceElements: Bool
 
     init(trimValueWhitespaces: Bool = true, removeWhitespaceElements: Bool = false) {
@@ -22,6 +23,117 @@ class XMLStackParser: NSObject {
         self.removeWhitespaceElements = removeWhitespaceElements
         super.init()
     }
+}
+
+extension XMLStackParser {
+    func open(_ key: String, attributes: [XMLCoderElement.Attribute]) {
+        stack.append(XMLCoderElement(key: key, attributes: attributes))
+    }
+
+    func close() {
+        guard var element = stack.popLast() else {
+            return
+        }
+        if trimValueWhitespaces && element.containsTextNodes {
+            element.trimTextNodes()
+        }
+
+        let updatedElement = removeWhitespaceElements ? elementWithFilteredElements(element: element) : element
+
+        withCurrentElement { currentElement in
+            currentElement.append(element: updatedElement)
+        }
+
+        if stack.isEmpty {
+            root = updatedElement
+        }
+    }
+
+    func append(characters string: String) {
+        let processedString = trimWhitespacesIfNeeded(string)
+        guard processedString.count > 0, string.count != 0 else {
+            return
+        }
+
+        withCurrentElement { currentElement in
+            currentElement.append(string: string)
+        }
+    }
+
+    func append(cdata string: String) {
+        withCurrentElement { currentElement in
+            currentElement.append(cdata: string)
+        }
+    }
+
+    func elementWithFilteredElements(element: XMLCoderElement) -> XMLCoderElement {
+        var hasWhitespaceElements = false
+        var hasNonWhitespaceElements = false
+        var filteredElements: [XMLCoderElement] = []
+        for ele in element.elements {
+            if ele.isWhitespaceWithNoElements() {
+                hasWhitespaceElements = true
+            } else {
+                hasNonWhitespaceElements = true
+                filteredElements.append(ele)
+            }
+        }
+
+        if hasWhitespaceElements && hasNonWhitespaceElements {
+            return XMLCoderElement(key: element.key, elements: filteredElements, attributes: element.attributes)
+        }
+        return element
+    }
+
+    func reset() {
+        root = nil
+        stack = []
+    }
+}
+
+extension XMLStackParser: XMLParserDelegate {
+    func parserDidStartDocument(_: XMLParser) {
+        reset()
+    }
+
+    func parser(
+        _: XMLParser,
+        didStartElement elementName: String,
+        namespaceURI: String?,
+        qualifiedName: String?,
+        attributes attributeDict: [String: String] = [:]
+    ) {
+        open(
+            elementName,
+            attributes: attributeDict.map { key, value in
+                XMLCoderElement.Attribute(key: key, value: value)
+            }
+        )
+    }
+
+    func parser(
+        _: XMLParser,
+        didEndElement _: String,
+        namespaceURI _: String?,
+        qualifiedName _: String?
+    ) {
+        close()
+    }
+
+    func parser(_: XMLParser, foundCharacters string: String) {
+        append(characters: string)
+    }
+
+    func parser(_: XMLParser, foundCDATA CDATABlock: Data) {
+        guard let string = String(data: CDATABlock, encoding: .utf8) else {
+            return
+        }
+
+        append(cdata: string)
+    }
+}
+
+extension XMLStackParser {
 
     static func parse(
         with data: Data,
@@ -29,9 +141,11 @@ class XMLStackParser: NSObject {
         shouldProcessNamespaces: Bool,
         trimValueWhitespaces: Bool,
         removeWhitespaceElements: Bool
-    ) throws -> Box {
-        let parser = XMLStackParser(trimValueWhitespaces: trimValueWhitespaces,
-                                    removeWhitespaceElements: removeWhitespaceElements)
+    ) throws -> any Box {
+        let parser = XMLStackParser(
+            trimValueWhitespaces: trimValueWhitespaces,
+            removeWhitespaceElements: removeWhitespaceElements
+        )
 
         let node = try parser.parse(
             with: data,
@@ -47,22 +161,34 @@ class XMLStackParser: NSObject {
         errorContextLength: UInt,
         shouldProcessNamespaces: Bool
     ) throws -> XMLCoderElement {
+        if let root = read(data, shouldProcessNamespaces: shouldProcessNamespaces) {
+            return root
+        }
+        return try readWithFoundation(data, errorContextLength: errorContextLength, shouldProcessNamespaces: shouldProcessNamespaces)
+    }
+
+    func readWithFoundation(
+        _ data: Data,
+        errorContextLength: UInt,
+        shouldProcessNamespaces: Bool
+    ) throws -> XMLCoderElement {
         let xmlParser = XMLParser(data: data)
         xmlParser.shouldProcessNamespaces = shouldProcessNamespaces
         xmlParser.delegate = self
 
-        guard !xmlParser.parse() || root == nil else {
-            return root!
+        if xmlParser.parse(), let root {
+            return root
         }
 
         guard let error = xmlParser.parserError else {
-            throw DecodingError.dataCorrupted(DecodingError.Context(
-                codingPath: [],
-                debugDescription: "The given data could not be parsed into XML."
-            ))
+            throw DecodingError.dataCorrupted(
+                DecodingError.Context(
+                    codingPath: [],
+                    debugDescription: "The given data could not be parsed into XML."
+                )
+            )
         }
 
-        // `lineNumber` isn't 0-indexed, so 0 is an invalid value for context
         guard errorContextLength > 0 && xmlParser.lineNumber > 0 else {
             throw error
         }
@@ -91,18 +217,20 @@ class XMLStackParser: NSObject {
 
         let context = string[lowerBound..<upperBound]
 
-        throw DecodingError.dataCorrupted(DecodingError.Context(
-            codingPath: [],
-            debugDescription: """
-            \(error.localizedDescription) \
-            at line \(xmlParser.lineNumber), column \(xmlParser.columnNumber):
-            `\(context)`
-            """,
-            underlyingError: error
-        ))
+        throw DecodingError.dataCorrupted(
+            DecodingError.Context(
+                codingPath: [],
+                debugDescription: """
+                    \(error.localizedDescription) \
+                    at line \(xmlParser.lineNumber), column \(xmlParser.columnNumber):
+                    `\(context)`
+                    """,
+                underlyingError: error
+            )
+        )
     }
 
-    func withCurrentElement(_ body: (inout XMLCoderElement) throws -> ()) rethrows {
+    func withCurrentElement(_ body: (inout XMLCoderElement) throws -> Void) rethrows {
         guard !stack.isEmpty else {
             return
         }
@@ -113,88 +241,5 @@ class XMLStackParser: NSObject {
         return trimValueWhitespaces
             ? string.trimmingCharacters(in: .whitespacesAndNewlines)
             : string
-    }
-}
-
-extension XMLStackParser: XMLParserDelegate {
-    func parserDidStartDocument(_: XMLParser) {
-        root = nil
-        stack = []
-    }
-
-    func parser(_: XMLParser,
-                didStartElement elementName: String,
-                namespaceURI: String?,
-                qualifiedName: String?,
-                attributes attributeDict: [String: String] = [:])
-    {
-        let attributes = attributeDict.map { key, value in
-            XMLCoderElement.Attribute(key: key, value: value)
-        }
-        let element = XMLCoderElement(key: elementName, attributes: attributes)
-        stack.append(element)
-    }
-
-    func parser(_: XMLParser,
-                didEndElement _: String,
-                namespaceURI _: String?,
-                qualifiedName _: String?)
-    {
-        guard var element = stack.popLast() else {
-            return
-        }
-        if trimValueWhitespaces && element.containsTextNodes {
-            element.trimTextNodes()
-        }
-
-        let updatedElement = removeWhitespaceElements ? elementWithFilteredElements(element: element) : element
-
-        withCurrentElement { currentElement in
-            currentElement.append(element: updatedElement)
-        }
-
-        if stack.isEmpty {
-            root = updatedElement
-        }
-    }
-
-    func elementWithFilteredElements(element: XMLCoderElement) -> XMLCoderElement {
-        var hasWhitespaceElements = false
-        var hasNonWhitespaceElements = false
-        var filteredElements: [XMLCoderElement] = []
-        for ele in element.elements {
-            if ele.isWhitespaceWithNoElements() {
-                hasWhitespaceElements = true
-            } else {
-                hasNonWhitespaceElements = true
-                filteredElements.append(ele)
-            }
-        }
-
-        if hasWhitespaceElements && hasNonWhitespaceElements {
-            return XMLCoderElement(key: element.key, elements: filteredElements, attributes: element.attributes)
-        }
-        return element
-    }
-
-    func parser(_: XMLParser, foundCharacters string: String) {
-        let processedString = trimWhitespacesIfNeeded(string)
-        guard processedString.count > 0, string.count != 0 else {
-            return
-        }
-
-        withCurrentElement { currentElement in
-            currentElement.append(string: string)
-        }
-    }
-
-    func parser(_: XMLParser, foundCDATA CDATABlock: Data) {
-        guard let string = String(data: CDATABlock, encoding: .utf8) else {
-            return
-        }
-
-        withCurrentElement { currentElement in
-            currentElement.append(cdata: string)
-        }
     }
 }

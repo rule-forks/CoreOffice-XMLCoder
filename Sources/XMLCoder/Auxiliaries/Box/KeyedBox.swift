@@ -7,32 +7,18 @@
 //
 
 struct KeyedBox {
-    typealias Key = String
-    typealias Attribute = SimpleBox
-    typealias Element = Box
-
-    typealias Attributes = KeyedStorage<Key, Attribute>
-    typealias Elements = KeyedStorage<Key, Element>
 
     var elements = Elements()
     var attributes = Attributes()
-
-    var unboxed: (elements: Elements, attributes: Attributes) {
-        return (
-            elements: elements,
-            attributes: attributes
-        )
-    }
-
-    var value: SimpleBox? {
-        return elements.values.first as? SimpleBox
-    }
 }
 
 extension KeyedBox {
     init<E, A>(elements: E, attributes: A)
-        where E: Sequence, E.Element == (Key, Element),
-        A: Sequence, A.Element == (Key, Attribute)
+    where
+        E: Swift.Sequence,
+        E.Element == (Key, any Element),
+        A: Swift.Sequence,
+        A.Element == (Key, any Attribute)
     {
         let elements = Elements(elements)
         let attributes = Attributes(attributes)
@@ -53,5 +39,25 @@ extension KeyedBox: Box {
 extension KeyedBox: CustomStringConvertible {
     var description: String {
         return "{attributes: \(attributes), elements: \(elements)}"
+    }
+}
+
+extension KeyedBox {
+    typealias Key = String
+    typealias Attribute = SimpleBox
+    typealias Element = Box
+
+    typealias Attributes = KeyedStorage<Key, any Attribute>
+    typealias Elements = KeyedStorage<Key, any Element>
+
+    var unboxed: (elements: Elements, attributes: Attributes) {
+        return (
+            elements: elements,
+            attributes: attributes
+        )
+    }
+
+    var value: (any SimpleBox)? {
+        return elements.values.first as? any SimpleBox
     }
 }

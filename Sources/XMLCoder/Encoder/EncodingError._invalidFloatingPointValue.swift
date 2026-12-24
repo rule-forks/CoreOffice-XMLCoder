@@ -8,15 +8,8 @@
 
 import Foundation
 
-/// Error Utilities
 extension EncodingError {
-    /// Returns a `.invalidValue` error describing the given invalid floating-point value.
-    ///
-    ///
-    /// - parameter value: The value that was invalid to encode.
-    /// - parameter path: The path of `CodingKey`s taken to encode this value.
-    /// - returns: An `EncodingError` with the appropriate path and debug description.
-    static func _invalidFloatingPointValue<T: FloatingPoint>(_ value: T, at codingPath: [CodingKey]) -> EncodingError {
+    static func _invalidFloatingPointValue<T: FloatingPoint>(_ value: T, at codingPath: [any CodingKey]) -> EncodingError {
         let valueDescription: String
         if value == T.infinity {
             valueDescription = "\(T.self).infinity"
@@ -27,10 +20,10 @@ extension EncodingError {
         }
 
         let debugDescription = """
-            Unable to encode \(valueDescription) directly in XML. \
-            Use XMLEncoder.NonConformingFloatEncodingStrategy.convertToString \
-            to specify how the value should be encoded.
-        """
+                Unable to encode \(valueDescription) directly in XML. \
+                Use XMLEncoder.NonConformingFloatEncodingStrategy.convertToString \
+                to specify how the value should be encoded.
+            """
         return .invalidValue(value, EncodingError.Context(codingPath: codingPath, debugDescription: debugDescription))
     }
 }

@@ -6,7 +6,7 @@
 //  Created by Vincent Esche on 11/20/18.
 //
 
-typealias UnkeyedBox = [Box]
+typealias UnkeyedBox = [any Box]
 
 extension Array: Box {
     var isNull: Bool {

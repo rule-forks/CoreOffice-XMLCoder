@@ -6,35 +6,27 @@
 //  Created by James Bean on 7/18/19.
 //
 
-/// Container specialized for decoding XML choice elements.
 struct XMLChoiceDecodingContainer<K: CodingKey>: KeyedDecodingContainerProtocol {
-    typealias Key = K
 
-    // MARK: Properties
-
-    /// A reference to the decoder we're reading from.
     private let decoder: XMLDecoderImplementation
 
-    /// A reference to the container we're reading from.
     private let container: SharedBox<ChoiceBox>
 
-    /// The path of coding keys taken to get to this point in decoding.
-    public private(set) var codingPath: [CodingKey]
+    public private(set) var codingPath: [any CodingKey]
 
-    // MARK: - Initialization
-
-    /// Initializes `self` by referencing the given decoder and container.
     init(referencing decoder: XMLDecoderImplementation, wrapping container: SharedBox<ChoiceBox>) {
         self.decoder = decoder
         container.withShared { $0.key = decoder.keyTransform($0.key) }
         self.container = container
         codingPath = decoder.codingPath
     }
+}
 
-    // MARK: - KeyedDecodingContainerProtocol Methods
+extension XMLChoiceDecodingContainer {
+    typealias Key = K
 
     public var allKeys: [Key] {
-        return container.withShared { [Key(stringValue: $0.key)!] }
+        return container.withShared { [Key(stringValue: $0.key)].compactMap { $0 } }
     }
 
     public func contains(_ key: Key) -> Bool {
@@ -46,7 +38,7 @@ struct XMLChoiceDecodingContainer<K: CodingKey>: KeyedDecodingContainerProtocol 
     }
 
     public func decode<T: Decodable>(_ type: T.Type, forKey key: Key) throws -> T {
-        guard container.withShared({ $0.key == key.stringValue }), key is XMLChoiceCodingKey else {
+        guard container.withShared({ $0.key == key.stringValue }), key is any XMLChoiceCodingKey else {
             throw DecodingError.typeMismatch(
                 at: codingPath,
                 expectation: type,
@@ -57,7 +49,8 @@ struct XMLChoiceDecodingContainer<K: CodingKey>: KeyedDecodingContainerProtocol 
     }
 
     public func nestedContainer<NestedKey>(
-        keyedBy _: NestedKey.Type, forKey key: Key
+        keyedBy _: NestedKey.Type,
+        forKey key: Key
     ) throws -> KeyedDecodingContainer<NestedKey> {
         guard container.unboxed.key == key.stringValue else {
             throw DecodingError.typeMismatch(
@@ -66,7 +59,7 @@ struct XMLChoiceDecodingContainer<K: CodingKey>: KeyedDecodingContainerProtocol 
                 reality: container
             )
         }
-        
+
         let value = container.unboxed.element
         guard let container = XMLKeyedDecodingContainer<NestedKey>(box: value, decoder: decoder) else {
             throw DecodingError.typeMismatch(
@@ -75,11 +68,11 @@ struct XMLChoiceDecodingContainer<K: CodingKey>: KeyedDecodingContainerProtocol 
                 reality: value
             )
         }
-        
+
         return KeyedDecodingContainer(container)
     }
 
-    public func nestedUnkeyedContainer(forKey key: Key) throws -> UnkeyedDecodingContainer {
+    public func nestedUnkeyedContainer(forKey key: Key) throws -> any UnkeyedDecodingContainer {
         throw DecodingError.typeMismatch(
             at: codingPath,
             expectation: Key.self,
@@ -87,7 +80,7 @@ struct XMLChoiceDecodingContainer<K: CodingKey>: KeyedDecodingContainerProtocol 
         )
     }
 
-    public func superDecoder() throws -> Decoder {
+    public func superDecoder() throws -> any Decoder {
         throw DecodingError.typeMismatch(
             at: codingPath,
             expectation: Key.self,
@@ -95,7 +88,7 @@ struct XMLChoiceDecodingContainer<K: CodingKey>: KeyedDecodingContainerProtocol 
         )
     }
 
-    public func superDecoder(forKey key: Key) throws -> Decoder {
+    public func superDecoder(forKey key: Key) throws -> any Decoder {
         throw DecodingError.typeMismatch(
             at: codingPath,
             expectation: Key.self,

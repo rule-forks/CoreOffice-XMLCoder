@@ -6,7 +6,7 @@
 //  Created by Vincent Esche on 12/19/18.
 //
 
-import Foundation
+public import Foundation
 
 struct DataBox: Equatable {
     enum Format: Equatable {

@@ -6,7 +6,7 @@
 //  Created by Vincent Esche on 12/18/18.
 //
 
-import Foundation
+public import Foundation
 
 struct DateBox: Equatable, Sendable {
     enum Format: Equatable {
@@ -44,7 +44,7 @@ struct DateBox: Equatable, Sendable {
 
     init?(iso8601 string: String) {
         if #available(macOS 10.12, iOS 10.0, watchOS 3.0, tvOS 10.0, *) {
-            guard let unboxed =  ISO8601DateFormatter.xmlCoderFormatter().date(from: string) else {
+            guard let unboxed = ISO8601DateFormatter.xmlCoderFormatter().date(from: string) else {
                 return nil
             }
             self.init(unboxed, format: .iso8601)
@@ -65,16 +65,19 @@ struct DateBox: Equatable, Sendable {
         case .secondsSince1970:
             let seconds = unboxed.timeIntervalSince1970
             return seconds.description
+
         case .millisecondsSince1970:
             let milliseconds = unboxed.timeIntervalSince1970 * 1000.0
             return milliseconds.description
+
         case .iso8601:
             if #available(macOS 10.12, iOS 10.0, watchOS 3.0, tvOS 10.0, *) {
                 return ISO8601DateFormatter.xmlCoderFormatter().string(from: self.unboxed)
             } else {
                 fatalError("ISO8601DateFormatter is unavailable on this platform.")
             }
-        case let .formatter(formatter):
+
+        case .formatter(let formatter):
             return formatter.string(from: unboxed)
         }
     }

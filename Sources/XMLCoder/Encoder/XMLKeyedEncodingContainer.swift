@@ -11,23 +11,15 @@ import Foundation
 struct XMLKeyedEncodingContainer<K: CodingKey>: KeyedEncodingContainerProtocol {
     typealias Key = K
 
-    // MARK: Properties
-
-    /// A reference to the encoder we're writing to.
     private let encoder: XMLEncoderImplementation
 
-    /// A reference to the container we're writing to.
     private var container: SharedBox<KeyedBox>
 
-    /// The path of coding keys taken to get to this point in encoding.
-    public private(set) var codingPath: [CodingKey]
+    public private(set) var codingPath: [any CodingKey]
 
-    // MARK: - Initialization
-
-    /// Initializes `self` with the given references.
     init(
         referencing encoder: XMLEncoderImplementation,
-        codingPath: [CodingKey],
+        codingPath: [any CodingKey],
         wrapping container: SharedBox<KeyedBox>
     ) {
         self.encoder = encoder
@@ -35,38 +27,40 @@ struct XMLKeyedEncodingContainer<K: CodingKey>: KeyedEncodingContainerProtocol {
         self.container = container
     }
 
-    // MARK: - Coding Path Operations
-
-    private func converted(_ key: CodingKey) -> CodingKey {
+    private func converted(_ key: any CodingKey) -> any CodingKey {
         switch encoder.options.keyEncodingStrategy {
         case .useDefaultKeys:
             return key
+
         case .convertToSnakeCase:
             let newKeyString = XMLEncoder.KeyEncodingStrategy
                 ._convertToSnakeCase(key.stringValue)
             return XMLKey(stringValue: newKeyString, intValue: key.intValue)
+
         case .convertToKebabCase:
             let newKeyString = XMLEncoder.KeyEncodingStrategy
                 ._convertToKebabCase(key.stringValue)
             return XMLKey(stringValue: newKeyString, intValue: key.intValue)
-        case let .custom(converter):
+
+        case .custom(let converter):
             return converter(codingPath + [key])
+
         case .capitalized:
             let newKeyString = XMLEncoder.KeyEncodingStrategy
                 ._convertToCapitalized(key.stringValue)
             return XMLKey(stringValue: newKeyString, intValue: key.intValue)
+
         case .uppercased:
             let newKeyString = XMLEncoder.KeyEncodingStrategy
                 ._convertToUppercased(key.stringValue)
             return XMLKey(stringValue: newKeyString, intValue: key.intValue)
+
         case .lowercased:
             let newKeyString = XMLEncoder.KeyEncodingStrategy
                 ._convertToLowercased(key.stringValue)
             return XMLKey(stringValue: newKeyString, intValue: key.intValue)
         }
     }
-
-    // MARK: - KeyedEncodingContainerProtocol Methods
 
     public mutating func encodeNil(forKey key: Key) throws {
         container.withShared {
@@ -86,7 +80,7 @@ struct XMLKeyedEncodingContainer<K: CodingKey>: KeyedEncodingContainerProtocol {
     private mutating func encode<T: Encodable>(
         _ value: T,
         forKey key: Key,
-        encode: (XMLEncoderImplementation, T) throws -> Box
+        encode: (XMLEncoderImplementation, T) throws -> any Box
     ) throws {
         defer {
             _ = self.encoder.nodeEncodings.removeLast()
@@ -106,19 +100,22 @@ struct XMLKeyedEncodingContainer<K: CodingKey>: KeyedEncodingContainerProtocol {
         let box = try encode(encoder, value)
 
         let oldSelf = self
-        let attributeEncoder: (T, Key, Box) throws -> () = { value, key, box in
-            guard let attribute = box as? SimpleBox else {
-                throw EncodingError.invalidValue(value, EncodingError.Context(
-                    codingPath: [],
-                    debugDescription: "Complex values cannot be encoded as attributes."
-                ))
+        let attributeEncoder: (T, Key, any Box) throws -> Void = { value, key, box in
+            guard let attribute = box as? any SimpleBox else {
+                throw EncodingError.invalidValue(
+                    value,
+                    EncodingError.Context(
+                        codingPath: [],
+                        debugDescription: "Complex values cannot be encoded as attributes."
+                    )
+                )
             }
             oldSelf.container.withShared { container in
                 container.attributes.append(attribute, at: oldSelf.converted(key).stringValue)
             }
         }
 
-        let elementEncoder: (T, Key, Box) throws -> () = { _, key, box in
+        let elementEncoder: (T, Key, any Box) throws -> Void = { _, key, box in
             oldSelf.container.withShared { container in
                 container.elements.append(box, at: oldSelf.converted(key).stringValue)
             }
@@ -131,20 +128,26 @@ struct XMLKeyedEncodingContainer<K: CodingKey>: KeyedEncodingContainerProtocol {
         switch strategy(key) {
         case .attribute?:
             try attributeEncoder(value, key, box)
+
         case .element?:
             try elementEncoder(value, key, box)
+
         case .both?:
             try attributeEncoder(value, key, box)
             try elementEncoder(value, key, box)
+
         default:
             switch value {
-            case is XMLElementProtocol:
+            case is any XMLElementProtocol:
                 encodeElement(forKey: key, box: box)
-            case is XMLAttributeProtocol:
+
+            case is any XMLAttributeProtocol:
                 try encodeAttribute(value, forKey: key, box: box)
-            case is XMLElementAndAttributeProtocol:
+
+            case is any XMLElementAndAttributeProtocol:
                 try encodeAttribute(value, forKey: key, box: box)
                 encodeElement(forKey: key, box: box)
+
             default:
                 encodeElement(forKey: key, box: box)
             }
@@ -154,25 +157,28 @@ struct XMLKeyedEncodingContainer<K: CodingKey>: KeyedEncodingContainerProtocol {
     private mutating func encodeAttribute<T: Encodable>(
         _ value: T,
         forKey key: Key,
-        box: Box
+        box: any Box
     ) throws {
-        guard let attribute = box as? SimpleBox else {
-            throw EncodingError.invalidValue(value, EncodingError.Context(
-                codingPath: [],
-                debugDescription: "Complex values cannot be encoded as attributes."
-            ))
+        guard let attribute = box as? any SimpleBox else {
+            throw EncodingError.invalidValue(
+                value,
+                EncodingError.Context(
+                    codingPath: [],
+                    debugDescription: "Complex values cannot be encoded as attributes."
+                )
+            )
         }
         container.withShared { container in
-            container.attributes.append(attribute, at: self.converted(key).stringValue)
+            container.attributes.append(attribute, at: converted(key).stringValue)
         }
     }
 
     private mutating func encodeElement(
         forKey key: Key,
-        box: Box
+        box: any Box
     ) {
         container.withShared { container in
-            container.elements.append(box, at: self.converted(key).stringValue)
+            container.elements.append(box, at: converted(key).stringValue)
         }
     }
 
@@ -180,11 +186,10 @@ struct XMLKeyedEncodingContainer<K: CodingKey>: KeyedEncodingContainerProtocol {
         keyedBy _: NestedKey.Type,
         forKey key: Key
     ) -> KeyedEncodingContainer<NestedKey> {
-        if NestedKey.self is XMLChoiceCodingKey.Type {
+        if NestedKey.self is any XMLChoiceCodingKey.Type {
             return nestedChoiceContainer(keyedBy: NestedKey.self, forKey: key)
-        } else {
-            return nestedKeyedContainer(keyedBy: NestedKey.self, forKey: key)
         }
+        return nestedKeyedContainer(keyedBy: NestedKey.self, forKey: key)
     }
 
     mutating func nestedKeyedContainer<NestedKey>(
@@ -231,7 +236,7 @@ struct XMLKeyedEncodingContainer<K: CodingKey>: KeyedEncodingContainerProtocol {
 
     public mutating func nestedUnkeyedContainer(
         forKey key: Key
-    ) -> UnkeyedEncodingContainer {
+    ) -> any UnkeyedEncodingContainer {
         let sharedUnkeyed = SharedBox(UnkeyedBox())
 
         container.withShared { container in
@@ -247,7 +252,7 @@ struct XMLKeyedEncodingContainer<K: CodingKey>: KeyedEncodingContainerProtocol {
         )
     }
 
-    public mutating func superEncoder() -> Encoder {
+    public mutating func superEncoder() -> any Encoder {
         return XMLReferencingEncoder(
             referencing: encoder,
             key: XMLKey.super,
@@ -256,7 +261,7 @@ struct XMLKeyedEncodingContainer<K: CodingKey>: KeyedEncodingContainerProtocol {
         )
     }
 
-    public mutating func superEncoder(forKey key: Key) -> Encoder {
+    public mutating func superEncoder(forKey key: Key) -> any Encoder {
         return XMLReferencingEncoder(
             referencing: encoder,
             key: key,

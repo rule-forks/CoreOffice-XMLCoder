@@ -9,36 +9,26 @@
 import Foundation
 
 struct XMLUnkeyedEncodingContainer: UnkeyedEncodingContainer {
-    // MARK: Properties
 
-    /// A reference to the encoder we're writing to.
     private let encoder: XMLEncoderImplementation
 
-    /// A reference to the container we're writing to.
     private let container: SharedBox<UnkeyedBox>
 
-    /// The path of coding keys taken to get to this point in encoding.
-    public private(set) var codingPath: [CodingKey]
+    public private(set) var codingPath: [any CodingKey]
 
-    /// The number of elements encoded into the container.
     public var count: Int {
         return container.withShared { $0.count }
     }
 
-    // MARK: - Initialization
-
-    /// Initializes `self` with the given references.
     init(
         referencing encoder: XMLEncoderImplementation,
-        codingPath: [CodingKey],
+        codingPath: [any CodingKey],
         wrapping container: SharedBox<UnkeyedBox>
     ) {
         self.encoder = encoder
         self.codingPath = codingPath
         self.container = container
     }
-
-    // MARK: - UnkeyedEncodingContainer Methods
 
     public mutating func encodeNil() throws {
         container.withShared { container in
@@ -54,7 +44,7 @@ struct XMLUnkeyedEncodingContainer: UnkeyedEncodingContainer {
 
     private mutating func encode<T: Encodable>(
         _ value: T,
-        encode: (XMLEncoderImplementation, T) throws -> Box
+        encode: (XMLEncoderImplementation, T) throws -> any Box
     ) rethrows {
         encoder.codingPath.append(XMLKey(index: count))
         defer { self.encoder.codingPath.removeLast() }
@@ -67,11 +57,10 @@ struct XMLUnkeyedEncodingContainer: UnkeyedEncodingContainer {
     public mutating func nestedContainer<NestedKey>(
         keyedBy _: NestedKey.Type
     ) -> KeyedEncodingContainer<NestedKey> {
-        if NestedKey.self is XMLChoiceCodingKey.Type {
+        if NestedKey.self is any XMLChoiceCodingKey.Type {
             return nestedChoiceContainer(keyedBy: NestedKey.self)
-        } else {
-            return nestedKeyedContainer(keyedBy: NestedKey.self)
         }
+        return nestedKeyedContainer(keyedBy: NestedKey.self)
     }
 
     public mutating func nestedKeyedContainer<NestedKey>(keyedBy _: NestedKey.Type) -> KeyedEncodingContainer<NestedKey> {
@@ -108,7 +97,7 @@ struct XMLUnkeyedEncodingContainer: UnkeyedEncodingContainer {
         return KeyedEncodingContainer(container)
     }
 
-    public mutating func nestedUnkeyedContainer() -> UnkeyedEncodingContainer {
+    public mutating func nestedUnkeyedContainer() -> any UnkeyedEncodingContainer {
         codingPath.append(XMLKey(index: count))
         defer { self.codingPath.removeLast() }
 
@@ -124,7 +113,7 @@ struct XMLUnkeyedEncodingContainer: UnkeyedEncodingContainer {
         )
     }
 
-    public mutating func superEncoder() -> Encoder {
+    public mutating func superEncoder() -> any Encoder {
         return XMLReferencingEncoder(
             referencing: encoder,
             at: count,

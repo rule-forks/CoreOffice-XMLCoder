@@ -8,26 +8,20 @@
 
 import Foundation
 
-// MARK: - Encoding Storage and Containers
-
 struct XMLEncodingStorage {
-    // MARK: Properties
 
-    /// The container stack.
-    private var containers: [Box] = []
+    private var containers: [any Box] = []
 
-    // MARK: - Initialization
-
-    /// Initializes `self` with no containers.
     init() {}
+}
 
-    // MARK: - Modifying the Stack
+extension XMLEncodingStorage {
 
     var count: Int {
         return containers.count
     }
 
-    var lastContainer: Box? {
+    var lastContainer: (any Box)? {
         return containers.last
     }
 
@@ -49,7 +43,7 @@ struct XMLEncodingStorage {
         return container
     }
 
-    mutating func push(container: Box) {
+    mutating func push(container: any Box) {
         if let keyedBox = container as? KeyedBox {
             containers.append(SharedBox(keyedBox))
         } else if let unkeyedBox = container as? UnkeyedBox {
@@ -59,8 +53,8 @@ struct XMLEncodingStorage {
         }
     }
 
-    mutating func popContainer() -> Box {
+    mutating func popContainer() -> any Box {
         precondition(!containers.isEmpty, "Empty container stack.")
-        return containers.popLast()!
+        return containers.removeLast()
     }
 }

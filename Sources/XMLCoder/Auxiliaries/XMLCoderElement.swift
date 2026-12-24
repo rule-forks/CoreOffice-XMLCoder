@@ -116,24 +116,25 @@ struct XMLCoderElement: Equatable, Sendable {
         }
     }
 
-    func transformToBoxTree() -> Box {
+    func transformToBoxTree() -> any Box {
         if isTextNode {
-            return StringBox(stringValue!)
+            return StringBox(stringValue ?? "")
         }
 
-        let attributes = KeyedStorage(self.attributes.map { attribute in
-            (key: attribute.key, value: StringBox(attribute.value) as SimpleBox)
-        })
+        let attributes = KeyedStorage(
+            self.attributes.map { attribute in
+                (key: attribute.key, value: StringBox(attribute.value) as any SimpleBox)
+            }
+        )
 
-        var storage = KeyedStorage<String, Box>()
-        // storage.reserveCapacity(self.elements)
+        var storage = KeyedStorage<String, any Box>()
 
         for element in self.elements {
 
             let hasElements = !element.elements.isEmpty
             let hasAttributes = !element.attributes.isEmpty
             let hasText = element.stringValue != nil
-            
+
             if hasElements || hasAttributes {
                 storage.append(element.transformToBoxTree(), at: element.key)
             } else if hasText {
@@ -154,15 +155,15 @@ struct XMLCoderElement: Equatable, Sendable {
         indentation: XMLEncoder.PrettyPrintIndentation
     ) -> String {
         var base = ""
-        
-        if let header = header, let headerXML = header.toXML() {
+
+        if let header, let headerXML = header.toXML() {
             base += headerXML
         }
-        
-        if let doctype = doctype {
+
+        if let doctype {
             base += doctype.toXML()
         }
-        
+
         return base + _toXMLString(escapedCharacters, formatting, indentation)
     }
 
@@ -196,9 +197,8 @@ struct XMLCoderElement: Equatable, Sendable {
         if let stringValue = element.stringValue {
             if element.isCDATANode {
                 return "<![CDATA[\(stringValue)]]>"
-            } else {
-                return stringValue.escape(escapedCharacters.elements)
             }
+            return stringValue.escape(escapedCharacters.elements)
         }
 
         var string = ""
@@ -216,13 +216,15 @@ struct XMLCoderElement: Equatable, Sendable {
         _ indentation: XMLEncoder.PrettyPrintIndentation,
         _ prettyPrinted: Bool
     ) {
-        formatXMLElements(from: elements.sorted { $0.key < $1.key },
-                          into: &string,
-                          at: level,
-                          escapedCharacters: escapedCharacters,
-                          formatting: formatting,
-                          indentation: indentation,
-                          prettyPrinted: prettyPrinted)
+        formatXMLElements(
+            from: elements.sorted { $0.key < $1.key },
+            into: &string,
+            at: level,
+            escapedCharacters: escapedCharacters,
+            formatting: formatting,
+            indentation: indentation,
+            prettyPrinted: prettyPrinted
+        )
     }
 
     fileprivate func formatXMLAttributes(
@@ -245,12 +247,14 @@ struct XMLCoderElement: Equatable, Sendable {
         prettyPrinted: Bool
     ) {
         for element in elements {
-            string += elementString(for: element,
-                                    at: level,
-                                    formatting: formatting,
-                                    indentation: indentation,
-                                    escapedCharacters: escapedCharacters,
-                                    prettyPrinted: prettyPrinted && !containsTextNodes)
+            string += elementString(
+                for: element,
+                at: level,
+                formatting: formatting,
+                indentation: indentation,
+                escapedCharacters: escapedCharacters,
+                prettyPrinted: prettyPrinted && !containsTextNodes
+            )
         }
     }
 
@@ -266,9 +270,7 @@ struct XMLCoderElement: Equatable, Sendable {
         }
         let allAttributes = self.attributes + attributesBelongingToContainer
 
-        let attributes = formatting.contains(.sortedKeys) ?
-            allAttributes.sorted(by: { $0.key < $1.key }) :
-            allAttributes
+        let attributes = formatting.contains(.sortedKeys) ? allAttributes.sorted(by: { $0.key < $1.key }) : allAttributes
         formatXMLAttributes(
             from: attributes,
             into: &string,
@@ -286,12 +288,22 @@ struct XMLCoderElement: Equatable, Sendable {
     ) {
         if formatting.contains(.sortedKeys) {
             formatSortedXMLElements(
-                &string, level, escapedCharacters, formatting, indentation, prettyPrinted
+                &string,
+                level,
+                escapedCharacters,
+                formatting,
+                indentation,
+                prettyPrinted
             )
             return
         }
         formatUnsortedXMLElements(
-            &string, level, escapedCharacters, formatting, indentation, prettyPrinted
+            &string,
+            level,
+            escapedCharacters,
+            formatting,
+            indentation,
+            prettyPrinted
         )
     }
 
@@ -304,10 +316,12 @@ struct XMLCoderElement: Equatable, Sendable {
         let prettyPrinted = formatting.contains(.prettyPrinted)
         let prefix: String
         switch indentation {
-        case let .spaces(count) where prettyPrinted && !isInlined:
+        case .spaces(let count) where prettyPrinted && !isInlined:
             prefix = String(repeating: " ", count: level * count)
-        case let .tabs(count) where prettyPrinted && !isInlined:
+
+        case .tabs(let count) where prettyPrinted && !isInlined:
             prefix = String(repeating: "\t", count: level * count)
+
         default:
             prefix = ""
         }
@@ -344,8 +358,6 @@ struct XMLCoderElement: Equatable, Sendable {
     }
 }
 
-// MARK: - Convenience Initializers
-
 extension XMLCoderElement {
     init(key: String, isStringBoxCDATA isCDATA: Bool, box: UnkeyedBox, attributes: [Attribute] = []) {
         if let containsChoice = box as? [ChoiceBox] {
@@ -369,7 +381,7 @@ extension XMLCoderElement {
         self.init(
             key: key,
             elements: [
-                XMLCoderElement(key: box.key, isStringBoxCDATA: isStringBoxCDATA, box: box.element),
+                XMLCoderElement(key: box.key, isStringBoxCDATA: isStringBoxCDATA, box: box.element)
             ],
             attributes: attributes
         )
@@ -386,37 +398,47 @@ extension XMLCoderElement {
             switch box {
             case let sharedUnkeyedBox as SharedBox<UnkeyedBox>:
                 let box = sharedUnkeyedBox.unboxed
-                elements.append(contentsOf: box.map {
-                    XMLCoderElement(key: key, isStringBoxCDATA: isCDATA, box: $0)
-                })
+                elements.append(
+                    contentsOf: box.map {
+                        XMLCoderElement(key: key, isStringBoxCDATA: isCDATA, box: $0)
+                    }
+                )
+
             case let unkeyedBox as UnkeyedBox:
-                // This basically injects the unkeyed children directly into self:
-                elements.append(contentsOf: unkeyedBox.map {
-                    XMLCoderElement(key: key, isStringBoxCDATA: isCDATA, box: $0)
-                })
+                elements.append(
+                    contentsOf: unkeyedBox.map {
+                        XMLCoderElement(key: key, isStringBoxCDATA: isCDATA, box: $0)
+                    }
+                )
+
             case let sharedKeyedBox as SharedBox<KeyedBox>:
                 let box = sharedKeyedBox.unboxed
                 elements.append(XMLCoderElement(key: key, isStringBoxCDATA: isCDATA, box: box))
+
             case let keyedBox as KeyedBox:
                 elements.append(XMLCoderElement(key: key, isStringBoxCDATA: isCDATA, box: keyedBox))
-            case let simpleBox as SimpleBox:
+
+            case let simpleBox as any SimpleBox:
                 elements.append(XMLCoderElement(key: key, isStringBoxCDATA: isCDATA, box: simpleBox))
+
             default:
                 fail()
             }
         }
 
-        let attributes: [Attribute] = attributes + box.attributes.compactMap { key, box in
-            guard let value = box.xmlString else {
-                return nil
+        let attributes: [Attribute] =
+            attributes
+            + box.attributes.compactMap { key, box in
+                guard let value = box.xmlString else {
+                    return nil
+                }
+                return Attribute(key: key, value: value)
             }
-            return Attribute(key: key, value: value)
-        }
 
         self.init(key: key, elements: elements, attributes: attributes)
     }
 
-    init(key: String, isStringBoxCDATA: Bool, box: SimpleBox) {
+    init(key: String, isStringBoxCDATA: Bool, box: any SimpleBox) {
         if isStringBoxCDATA, let stringBox = box as? StringBox {
             self.init(key: key, cdataValue: stringBox.unboxed)
         } else if let value = box.xmlString {
@@ -426,22 +448,29 @@ extension XMLCoderElement {
         }
     }
 
-    init(key: String, isStringBoxCDATA isCDATA: Bool, box: Box, attributes: [Attribute] = []) {
+    init(key: String, isStringBoxCDATA isCDATA: Bool, box: any Box, attributes: [Attribute] = []) {
         switch box {
         case let sharedUnkeyedBox as SharedBox<UnkeyedBox>:
             self.init(key: key, isStringBoxCDATA: isCDATA, box: sharedUnkeyedBox.unboxed, attributes: attributes)
+
         case let sharedKeyedBox as SharedBox<KeyedBox>:
             self.init(key: key, isStringBoxCDATA: isCDATA, box: sharedKeyedBox.unboxed, attributes: attributes)
+
         case let sharedChoiceBox as SharedBox<ChoiceBox>:
             self.init(key: key, isStringBoxCDATA: isCDATA, box: sharedChoiceBox.unboxed, attributes: attributes)
+
         case let unkeyedBox as UnkeyedBox:
             self.init(key: key, isStringBoxCDATA: isCDATA, box: unkeyedBox, attributes: attributes)
+
         case let keyedBox as KeyedBox:
             self.init(key: key, isStringBoxCDATA: isCDATA, box: keyedBox, attributes: attributes)
+
         case let choiceBox as ChoiceBox:
             self.init(key: key, isStringBoxCDATA: isCDATA, box: choiceBox, attributes: attributes)
-        case let simpleBox as SimpleBox:
+
+        case let simpleBox as any SimpleBox:
             self.init(key: key, isStringBoxCDATA: isCDATA, box: simpleBox)
+
         case let box:
             preconditionFailure("Unclassified box: \(type(of: box))")
         }

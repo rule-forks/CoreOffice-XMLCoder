@@ -6,10 +6,9 @@
 //  Created by James Bean on 7/18/19.
 //
 
-/// A `Box` which represents an element which is known to contain an XML choice element.
 struct ChoiceBox {
     var key: String = ""
-    var element: Box = NullBox()
+    var element: any Box = NullBox()
 }
 
 extension ChoiceBox: Box {

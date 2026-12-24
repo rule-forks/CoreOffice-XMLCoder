@@ -5,20 +5,6 @@
 //  Created by Benjamin Wetherfield on 6/3/20.
 //
 
-protocol XMLAttributeProtocol {}
-
-/** Property wrapper specifying that a given property should be encoded and decoded as an XML attribute.
-
- For example, this type
- ```swift
- struct Book: Codable {
-     @Attribute var id: Int
- }
- ```
-
- will encode value `Book(id: 42)` as `<Book id="42"></Book>`. And vice versa,
- it will decode the former into the latter.
- */
 @propertyWrapper
 public struct Attribute<Value>: XMLAttributeProtocol {
     public var wrappedValue: Value
@@ -29,11 +15,11 @@ public struct Attribute<Value>: XMLAttributeProtocol {
 }
 
 extension Attribute: Codable where Value: Codable {
-    public func encode(to encoder: Encoder) throws {
+    public func encode(to encoder: any Encoder) throws {
         try wrappedValue.encode(to: encoder)
     }
 
-    public init(from decoder: Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         try wrappedValue = .init(from: decoder)
     }
 }
@@ -86,10 +72,6 @@ extension Attribute: ExpressibleByNilLiteral where Value: ExpressibleByNilLitera
     public init(nilLiteral: ()) {
         wrappedValue = Value(nilLiteral: ())
     }
-}
-
-protocol XMLOptionalAttributeProtocol: XMLAttributeProtocol {
-    init()
 }
 
 extension Attribute: XMLOptionalAttributeProtocol where Value: AnyOptional {

@@ -8,31 +8,24 @@
 
 import Foundation
 
-// MARK: - Decoding Storage
-
 struct XMLDecodingStorage {
-    // MARK: Properties
 
-    /// The container stack.
-    /// Elements may be any one of the XML types (StringBox, KeyedBox).
-    private var containers: [Box] = []
+    private var containers: [any Box] = []
 
-    // MARK: - Initialization
-
-    /// Initializes `self` with no containers.
     init() {}
+}
 
-    // MARK: - Modifying the Stack
+extension XMLDecodingStorage {
 
     var count: Int {
         return containers.count
     }
 
-    func topContainer() -> Box? {
+    func topContainer() -> (any Box)? {
         return containers.last
     }
 
-    mutating func push(container: Box) {
+    mutating func push(container: any Box) {
         if let keyedBox = container as? KeyedBox {
             containers.append(SharedBox(keyedBox))
         } else if let unkeyedBox = container as? UnkeyedBox {
@@ -43,7 +36,7 @@ struct XMLDecodingStorage {
     }
 
     @discardableResult
-    mutating func popContainer() -> Box? {
+    mutating func popContainer() -> (any Box)? {
         guard !containers.isEmpty else {
             return nil
         }

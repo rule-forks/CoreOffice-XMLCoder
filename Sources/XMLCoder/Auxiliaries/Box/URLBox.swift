@@ -6,10 +6,9 @@
 //  Created by Vincent Esche on 12/21/18.
 //
 
-import Foundation
+public import Foundation
 
 struct URLBox: Equatable {
-    typealias Unboxed = URL
 
     let unboxed: Unboxed
 
@@ -41,4 +40,8 @@ extension URLBox: CustomStringConvertible {
     var description: String {
         return unboxed.description
     }
+}
+
+extension URLBox {
+    typealias Unboxed = URL
 }

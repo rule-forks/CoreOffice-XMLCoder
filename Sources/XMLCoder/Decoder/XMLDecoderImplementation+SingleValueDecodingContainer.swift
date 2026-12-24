@@ -9,17 +9,12 @@
 import Foundation
 
 extension XMLDecoderImplementation: SingleValueDecodingContainer {
-    // MARK: SingleValueDecodingContainer Methods
 
     public func decodeNil() -> Bool {
         return (try? topContainer().isNull) ?? true
     }
 
     public func decode(_: Bool.Type) throws -> Bool {
-        return try unbox(try topContainer())
-    }
-
-    public func decode(_: Decimal.Type) throws -> Decimal {
         return try unbox(try topContainer())
     }
 
@@ -43,15 +38,21 @@ extension XMLDecoderImplementation: SingleValueDecodingContainer {
         return try unbox(try topContainer())
     }
 
+    public func decode<T: Decodable>(_: T.Type) throws -> T {
+        return try unbox(try topContainer())
+    }
+}
+
+extension XMLDecoderImplementation {
+    public func decode(_: Decimal.Type) throws -> Decimal {
+        return try unbox(try topContainer())
+    }
+
     public func decode(_: String.Type) throws -> Date {
         return try unbox(try topContainer())
     }
 
     public func decode(_: String.Type) throws -> Data {
-        return try unbox(try topContainer())
-    }
-
-    public func decode<T: Decodable>(_: T.Type) throws -> T {
         return try unbox(try topContainer())
     }
 }

@@ -1,40 +1,52 @@
-// swift-tools-version:5.1
-// The swift-tools-version declares the minimum version of Swift required to build this package.
+// swift-tools-version: 6.4
 
 import PackageDescription
 
-#if swift(>=5.9)
-let platforms: [PackageDescription.SupportedPlatform] = [.macOS(.v10_13), .iOS(.v12), .watchOS(.v4), .tvOS(.v12)]
-#elseif swift(>=5.7)
-let platforms: [PackageDescription.SupportedPlatform] = [.macOS(.v10_13), .iOS(.v11), .watchOS(.v4), .tvOS(.v11)]
-#elseif swift(>=5.0)
-let platforms: [PackageDescription.SupportedPlatform]? = nil
-#endif
-
 let package = Package(
-    name: "XMLCoder",
-    platforms: platforms,
+    name: "CoreOffice-XMLCoder",
+    platforms: [
+        .macOS(.v27),
+        .iOS(.v27),
+        .tvOS(.v27),
+        .watchOS(.v27),
+        .visionOS(.v27),
+    ],
     products: [
-        // Products define the executables and libraries produced by a package, and make them visible to other packages.
-        .library(
-            name: "XMLCoder",
-            targets: ["XMLCoder"]
-        ),
+        .library(name: "XMLCoder", targets: ["XMLCoder"])
     ],
     dependencies: [
-        // Dependencies declare other packages that this package depends on.
-        // .package(url: /* package url */, from: "1.0.0"),
+        .package(url: "https://github.com/rule-codes/w3c-xml", branch: "main")
     ],
     targets: [
-        // Targets are the basic building blocks of a package. A target can define a module or a test suite.
-        // Targets can depend on other targets in this package, and on products in packages which this package depends on.
         .target(
             name: "XMLCoder",
-            dependencies: []
+            dependencies: [
+                .product(name: "W3C XML", package: "w3c-xml")
+            ]
         ),
         .testTarget(
             name: "XMLCoderTests",
-            dependencies: ["XMLCoder"]
+            dependencies: [.target(name: "XMLCoder")],
+            swiftSettings: [.swiftLanguageMode(.v5)]
         ),
-    ]
+        .testTarget(
+            name: "XMLCoder Fork Tests",
+            dependencies: [.target(name: "XMLCoder")]
+        ),
+    ],
+    swiftLanguageModes: [.v6]
 )
+
+for target in package.targets where ![.system, .binary, .plugin, .macro, .test].contains(target.type) {
+    target.swiftSettings =
+        (target.swiftSettings ?? []) + [
+            .strictMemorySafety(),
+            .enableUpcomingFeature("ExistentialAny"),
+            .enableUpcomingFeature("InternalImportsByDefault"),
+            .enableUpcomingFeature("MemberImportVisibility"),
+            .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+            .enableUpcomingFeature("InferIsolatedConformances"),
+            .enableExperimentalFeature("Lifetimes"),
+            .treatAllWarnings(as: .error),
+        ]
+}
