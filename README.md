@@ -42,7 +42,7 @@ This works for a dependency that writes `.product(name: "XMLCoder", package: "XM
 
 Name the branch `main`: there are no version tags until rule.codes' packages have theirs. It builds with Swift 6.4 for Linux and for macOS, iOS, tvOS, watchOS and visionOS 27.
 
-One of XMLCoder's own tests, `URLBoxTests.testInvalidValues`, fails on Linux here and in the untouched 0.18.2 alike: it expects `URL` to refuse a text that Foundation there accepts.
+One of XMLCoder's own tests, `URLBoxTests.testInvalidValues`, fails on Linux and on macOS, here and in the untouched 0.18.2 alike: it expects `URL` to refuse a text that Foundation accepts.
 
 No rule.codes package depends on this one.
 
