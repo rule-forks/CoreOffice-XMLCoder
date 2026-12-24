@@ -294,11 +294,11 @@ open class XMLDecoder {
 }
 
 #if canImport(Combine)
-    import protocol Combine.TopLevelDecoder
-    import protocol Combine.TopLevelEncoder
+    public import protocol Combine.TopLevelDecoder
+    public import protocol Combine.TopLevelEncoder
 #elseif canImport(OpenCombine)
-    import protocol OpenCombine.TopLevelDecoder
-    import protocol OpenCombine.TopLevelEncoder
+    public import protocol OpenCombine.TopLevelDecoder
+    public import protocol OpenCombine.TopLevelEncoder
 #endif
 
 #if canImport(Combine) || canImport(OpenCombine)
