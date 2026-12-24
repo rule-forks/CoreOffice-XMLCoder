@@ -99,7 +99,7 @@ extension XMLStackParser: XMLParserDelegate {
     func parser(
         _: XMLParser,
         didStartElement elementName: String,
-        namespaceURI: String?,
+        namespaceURI _: String?,
         qualifiedName: String?,
         attributes attributeDict: [String: String] = [:]
     ) {
