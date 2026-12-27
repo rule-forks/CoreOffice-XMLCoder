@@ -26,7 +26,7 @@ extension XMLChoiceDecodingContainer {
     typealias Key = K
 
     public var allKeys: [Key] {
-        return container.withShared { [Key(stringValue: $0.key)].compactMap { $0 } }
+        return container.withShared { Key(stringValue: $0.key).map { [$0] } ?? [] }
     }
 
     public func contains(_ key: Key) -> Bool {
