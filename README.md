@@ -1,8 +1,8 @@
 # CoreOffice-XMLCoder
 
-Building this package gives a work under the AGPL 3.0 (`LICENSE`) or under rule.codes' commercial licence, sold at https://rule.codes.
+A fork of [CoreOffice/XMLCoder](https://github.com/CoreOffice/XMLCoder) 0.18.2: its API over rule.codes' packages. Not affiliated with CoreOffice.
 
-A fork of `CoreOffice/XMLCoder`. Not affiliated with `CoreOffice`.
+The original is the work of CoreOffice, under the MIT licence, and is available at the link above. Its code in this fork keeps that licence and its notice (`LICENSE-MIT`). rule.codes' own code is under the AGPL 3.0 only, so the package as a whole is under the AGPL 3.0 (`LICENSE`), or under the [commercial licence](https://rule.codes/licence), which is not on sale yet.
 
 The API of [XMLCoder](https://github.com/CoreOffice/XMLCoder) 0.18.2, over rule.codes.
 
@@ -48,6 +48,11 @@ One of XMLCoder's own tests, `URLBoxTests.testInvalidValues`, fails on Linux and
 
 No rule.codes package depends on this one.
 
+## Notice
+
+The names, the tests and the code of XMLCoder are Shawn Moore's and the XMLCoder contributors', under the MIT licence in `LICENSE-MIT`. Each file that comes from XMLCoder keeps its header.
+
 ## License
 
-This package's own code is under AGPL 3.0 only, in `LICENSE`. rule.codes sells a commercial licence for it at https://rule.codes. The names, the tests and the code of XMLCoder are Shawn Moore's and the XMLCoder contributors', under the MIT licence in `LICENSE-MIT`. Each file that comes from XMLCoder keeps its header.
+- rule.codes' own code: the AGPL 3.0 only (`LICENSE`), or the [commercial licence](https://rule.codes/licence), which is not on sale yet.
+- The original's code: the MIT licence (`LICENSE-MIT`).
